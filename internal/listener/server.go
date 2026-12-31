@@ -115,31 +115,48 @@ func (s *Server) Serve(ctx context.Context) error {
 	}
 
 	errCh := make(chan error, 2)
+	started := make(chan struct{}, 2)
+	notifyStarted := func() { started <- struct{}{} }
+	expected := 1
 
 	if pc != nil {
+		expected++
 		s.udp = &dns.Server{
-			PacketConn:    pc,
-			Handler:       s.handler,
-			UDPSize:       4096,
-			ReadTimeout:   5 * time.Second,
-			WriteTimeout:  5 * time.Second,
-			MsgAcceptFunc: acceptMsg,
+			PacketConn:        pc,
+			Handler:           s.handler,
+			UDPSize:           4096,
+			ReadTimeout:       5 * time.Second,
+			WriteTimeout:      5 * time.Second,
+			MsgAcceptFunc:     acceptMsg,
+			NotifyStartedFunc: notifyStarted,
 		}
 		go func() { errCh <- s.udp.ActivateAndServe() }()
 		s.logger.Info("listening", "proto", "udp", "addr", pc.LocalAddr().String())
 	}
 
 	s.tcp = &dns.Server{
-		Listener:      ln,
-		Handler:       s.handler,
-		ReadTimeout:   5 * time.Second,
-		WriteTimeout:  5 * time.Second,
-		IdleTimeout:   func() time.Duration { return 30 * time.Second },
-		MaxTCPQueries: 100,
-		MsgAcceptFunc: acceptMsg,
+		Listener:          ln,
+		Handler:           s.handler,
+		ReadTimeout:       5 * time.Second,
+		WriteTimeout:      5 * time.Second,
+		IdleTimeout:       func() time.Duration { return 30 * time.Second },
+		MaxTCPQueries:     100,
+		MsgAcceptFunc:     acceptMsg,
+		NotifyStartedFunc: notifyStarted,
 	}
 	go func() { errCh <- s.tcp.ActivateAndServe() }()
 	s.logger.Info("listening", "proto", "tcp", "addr", ln.Addr().String())
+
+	// Wait until miekg/dns marks each server started before advertising
+	// readiness; otherwise an immediate Shutdown returns "server not started".
+	for range expected {
+		select {
+		case <-started:
+		case err := <-errCh:
+			_ = s.Close()
+			return err
+		}
+	}
 
 	close(s.ready)
 
