@@ -1,0 +1,76 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Vet and test
+        shell: pwsh
+        run: |
+          go vet ./...
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          go test ./...
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build Windows binary
+        shell: pwsh
+        env:
+          CGO_ENABLED: "0"
+          GOOS: windows
+          GOARCH: amd64
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $version = $tag.TrimStart('v')
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+
+          go build -trimpath `
+            -ldflags "-s -w -X main.version=$version" `
+            -o dist/dohbridge.exe ./cmd/dohbridge
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $verOut = (& dist/dohbridge.exe version).Trim()
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Write-Host $verOut
+          if ($verOut -ne "dohbridge $version") {
+            throw "Unexpected version output: $verOut"
+          }
+
+          $hash = (Get-FileHash -Algorithm SHA256 dist/dohbridge.exe).Hash.ToLowerInvariant()
+          $sumsPath = Join-Path (Get-Location) "dist/SHA256SUMS.txt"
+          [System.IO.File]::WriteAllText($sumsPath, "$hash  dohbridge.exe`n")
+          Get-Content $sumsPath
+
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $ghArgs = @(
+            "release", "create", $tag,
+            "--title", "DoHBridge $tag",
+            "--generate-notes"
+          )
+          if ($tag -match '-') {
+            $ghArgs += "--prerelease"
+          }
+          $ghArgs += @("dist/dohbridge.exe", "dist/SHA256SUMS.txt")
+          & gh @ghArgs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

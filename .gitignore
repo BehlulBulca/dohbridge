@@ -1,6 +1,7 @@
 # Build output
 /dohbridge
 /dohbridge.exe
+/dist/
 *.exe
 *.dll
 *.so

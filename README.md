@@ -83,7 +83,8 @@ UDP/TCP on the LAN IP
   client.
 - `golang.org/x/sys` for Windows adapter and IPHLPAPI access; `golang.org/x/sync` for request
   coalescing.
-- `fyne.io/systray` (cgo) for the tray and `github.com/ncruces/zenity` for native dialogs.
+- `fyne.io/systray` for the tray and `github.com/ncruces/zenity` for native dialogs (pure Go on
+  Windows, no C compiler required to build).
 
 ### Upstream: DoH with pinned bootstrap
 
@@ -276,13 +277,18 @@ level=DEBUG msg=query client=192.168.1.25 qname=example.com. qtype=A rcode=NOERR
 - Providers are warmed in the background at startup (TCP + TLS + HTTP/2) so cold starts do not spend
   the query budget on handshake setup.
 
+## Download
+
+Grab the latest prebuilt **`dohbridge.exe`** (and `SHA256SUMS.txt`) from
+[GitHub Releases](https://github.com/BehlulBulca/dohbridge/releases/latest) and double-click it to
+start in the notification area.
+
 ## Build and run
 
 ### Prerequisites
 
-- **Go 1.25+**
-- **Windows C compiler (`CGO_ENABLED=1`)**, such as MSYS2 MinGW-w64 `gcc` (required by
-  `fyne.io/systray`)
+- **Go 1.25+** (pure Go build on Windows via `CGO_ENABLED=0`; a C compiler is only needed if you run
+  `go test -race`)
 
 ### Commands
 
@@ -291,8 +297,8 @@ git clone https://github.com/BehlulBulca/dohbridge.git
 cd dohbridge
 
 go build -o dohbridge.exe ./cmd/dohbridge
-# Optional: embed a release version string
-go build -ldflags "-X main.version=0.1.0" -o dohbridge.exe ./cmd/dohbridge
+# Release-style stripped build with version string
+go build -trimpath -ldflags "-s -w -X main.version=0.1.0" -o dohbridge.exe ./cmd/dohbridge
 
 # One-shot: prove the DoH path without opening a listener
 .\dohbridge.exe spike --query example.com --provider cloudflare
