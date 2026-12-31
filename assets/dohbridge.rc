@@ -1,0 +1,10 @@
+// Reference for the icon resource. The .syso embedded in the build is
+// generated with go-winres (pure Go, no external windres required).
+// Regenerate with:
+//   go run ./cmd/icongen -o assets/dohbridge.ico
+//   go run github.com/tc-hib/go-winres@latest simply --arch amd64 \
+//       --out cmd/dohbridge/rsrc --icon assets/dohbridge.ico --manifest cli \
+//       --product-name DoHBridge --original-filename dohbridge.exe \
+//       --file-version 0.1.0 --product-version 0.1.0
+
+1 ICON "dohbridge.ico"

@@ -1,0 +1,31 @@
+# Build output
+/dohbridge
+/dohbridge.exe
+*.exe
+*.dll
+*.so
+*.dylib
+
+# Go workspace and test artifacts
+*.test
+*.out
+coverage.*
+go.work
+go.work.sum
+
+# Editor, backup, and OS files
+*~
+*.bak
+*.orig
+*.swp
+*.log
+*.log.*
+.env
+.env.*
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Local assistant / machine notes
+CLAUDE.md
